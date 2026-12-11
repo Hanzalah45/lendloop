@@ -2,65 +2,166 @@
 
 import { Show, SignInButton } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
+import { Search } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
+import { TOOL_CATEGORIES } from "../../convex/lib/validators";
 import { Logo } from "@/components/logo";
+import { ToolImage } from "@/components/tool-image";
+import { Button } from "@/components/ui/button";
 import { CATEGORY_LABELS } from "@/lib/format";
+
+const STEPS = [
+  [
+    "List what you can spare",
+    "The drill you use twice a year, the tent from last summer. It takes a minute.",
+  ],
+  [
+    "Ask for the days you need",
+    "Pick dates. The owner approves or declines, and you both get a message.",
+  ],
+  ["Bring it back", "If something runs late, a friendly reminder goes out so nobody has to chase."],
+];
+
+function AuthButton({ dark = false }: { dark?: boolean }) {
+  return (
+    <>
+      <Show when="signed-out">
+        <SignInButton mode="modal">
+          <Button variant={dark ? "dark" : "secondary"} size="sm">
+            Sign in to lend or borrow
+          </Button>
+        </SignInButton>
+      </Show>
+      <Show when="signed-in">
+        <Link href="/tools">
+          <Button variant={dark ? "dark" : "secondary"} size="sm">
+            Open LendLoop
+          </Button>
+        </Link>
+      </Show>
+    </>
+  );
+}
 
 export default function HomePage() {
   const tools = useQuery(api.tools.listPublic);
+  const router = useRouter();
+  const [q, setQ] = useState("");
+
+  // Searching sends people to the board. Signed-out visitors are asked to sign in first.
+  function search(e: FormEvent) {
+    e.preventDefault();
+    router.push(`/tools${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`);
+  }
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-10">
-      <header className="flex items-center justify-between">
+    <div className="flex min-h-full flex-col">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5">
         <Logo />
-        <Show when="signed-in">
-          <Link href="/tools" className="btn-primary">
-            Open LendLoop
-          </Link>
-        </Show>
+        <AuthButton />
       </header>
 
-      <section className="mt-14 text-center">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-          Borrow what you need.
-          <br />
-          <span className="text-brand-700">Lend what you don&apos;t.</span>
-        </h1>
-        <p className="mx-auto mt-4 max-w-xl text-stone-600">
-          A drill you use twice a year should not sit in every garage on the street. List your
-          tools, borrow your neighbors&apos;, and let LendLoop handle the reminders.
-        </p>
-        <div className="mt-6">
-          <Show when="signed-out">
-            <SignInButton mode="modal">
-              <button className="btn-primary px-5 py-2 text-base">Sign in to lend or borrow</button>
-            </SignInButton>
-          </Show>
-        </div>
-      </section>
+      <main className="flex-1">
+        <section className="mx-auto max-w-6xl px-5">
+          <div className="rounded-3xl bg-brand px-6 py-16 text-white sm:px-14 sm:py-24">
+            <h1 className="max-w-3xl text-5xl leading-[1.02] font-semibold tracking-[-0.035em] sm:text-[68px]">
+              Borrow what you need. Lend what you don&apos;t.
+            </h1>
+            <p className="mt-5 max-w-xl text-lg text-white/80">
+              The tools on your street, shared between neighbors instead of bought twice.
+            </p>
+            <form
+              onSubmit={search}
+              className="mt-10 flex max-w-xl items-center gap-2 rounded-full bg-white p-1.5 pl-5"
+            >
+              <Search className="h-5 w-5 shrink-0 text-muted" aria-hidden />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="What do you need to borrow?"
+                aria-label="What do you need to borrow?"
+                className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink placeholder:text-muted focus:outline-none"
+              />
+              <Button type="submit" variant="dark" className="rounded-full">
+                Search
+              </Button>
+            </form>
+            <ul className="mt-6 flex flex-wrap gap-2" aria-label="Categories">
+              {TOOL_CATEGORIES.filter((c) => c !== "other").map((c) => (
+                <li key={c}>
+                  <Link
+                    href={`/tools?category=${c}`}
+                    className="inline-block rounded-full border border-white/35 px-3.5 py-1.5 text-sm text-white transition hover:bg-white/10"
+                  >
+                    {CATEGORY_LABELS[c]}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
-      <section className="mt-14" aria-labelledby="available-heading">
-        <h2 id="available-heading" className="text-lg font-semibold">
-          On the shelf right now
-        </h2>
-        {tools === undefined ? (
-          <p className="mt-4 text-sm text-stone-500">Loading tools...</p>
-        ) : tools.length === 0 ? (
-          <p className="mt-4 text-sm text-stone-500">No tools listed yet. Be the first.</p>
-        ) : (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {tools.map((tool) => (
-              <li key={tool._id} className="card flex items-center justify-between">
-                <span className="font-medium">{tool.name}</span>
-                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700">
-                  {CATEGORY_LABELS[tool.category]}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
+        <section className="mx-auto max-w-6xl px-5 py-16" aria-labelledby="shelf">
+          <div className="flex items-end justify-between gap-4">
+            <h2 id="shelf" className="text-2xl font-semibold">
+              Recently listed
+            </h2>
+            <AuthButton dark />
+          </div>
+
+          {tools === undefined ? (
+            <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="aspect-[4/3] animate-pulse rounded-xl bg-soft" />
+              ))}
+            </div>
+          ) : tools.length === 0 ? (
+            <p className="mt-6 rounded-2xl border border-dashed border-line px-6 py-12 text-center text-muted">
+              The shelf is empty for now. Sign in and be the first to list something.
+            </p>
+          ) : (
+            <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-4">
+              {tools.slice(0, 8).map((tool) => (
+                <li key={tool._id}>
+                  <ToolImage
+                    category={tool.category}
+                    name={tool.name}
+                    url={null}
+                    className="aspect-[4/3] w-full rounded-xl"
+                  />
+                  <p className="mt-3 truncate font-medium">{tool.name}</p>
+                  <p className="text-sm text-muted">{CATEGORY_LABELS[tool.category]}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="border-t border-line">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-[1fr_2fr]">
+            <h2 className="text-2xl font-semibold">How it works</h2>
+            <ol className="grid gap-8 sm:grid-cols-3">
+              {STEPS.map(([title, text], i) => (
+                <li key={title}>
+                  <span className="text-sm font-medium text-muted tabular-nums">0{i + 1}</span>
+                  <h3 className="mt-2 font-semibold">{title}</h3>
+                  <p className="mt-1 text-muted">{text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-sm text-muted">
+          <Logo />
+          <p>Fewer things bought, more things used.</p>
+        </div>
+      </footer>
+    </div>
   );
 }

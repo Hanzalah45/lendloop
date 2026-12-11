@@ -28,13 +28,22 @@ Signed-in users get these pages:
 
 | Page              | What you can do                                                                  |
 | ----------------- | -------------------------------------------------------------------------------- |
-| `/tools`          | Browse every tool with availability, filter by category, request a date range    |
-| `/listings`       | List a tool (name, category, condition, description), edit or remove it          |
+| `/tools`          | Browse every tool with availability; filter by category, search, available only  |
+| `/tools/[id]`     | Tool page: photo, owner, condition, booked dates, and the request form           |
+| `/listings`       | List a tool (photo, name, category, condition, description), edit or remove it   |
 | `/requests`       | Follow your requests, cancel one that is still pending                           |
 | `/incoming`       | Approve or decline requests for your tools, mark loans as returned               |
 | `/admin` (admins) | Remove any listing, see all loans, mark Trusted Lenders, see automation failures |
 
 Each loan shows its recent automation activity, for example "Reminder sent 2 days ago".
+
+Forms check input as you type and show each error under the field it belongs to. The server
+returns the field name with its validation errors, so server-side messages land in the same
+place. Finished actions get a success modal (new listing, request sent) or a short toast
+(approve, decline, save). Destructive actions ask for confirmation first.
+
+Photos are optional and stored in Convex file storage. The server checks type (JPG, PNG,
+WebP) and size (5 MB) from the stored file, not from what the browser claims.
 
 ### Roles
 
@@ -145,7 +154,7 @@ workflow contains anything that looks like a key or a hard-coded Convex URL.
 
 Data minimization
 
-- The public page gets `name` and `category` only.
+- The public page gets `name` and `category` only (no photo, owner or description).
 - Signed-in users see other people's first name only, never email or full name.
 - A loan event sent to n8n contains the recipient's first name and email, the other person's
   first name, the tool name, the dates and the status. Nothing else.

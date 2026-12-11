@@ -4,79 +4,126 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { LoanCard } from "@/components/loan-card";
-import { Empty, ErrorText, Loading, PageHeader } from "@/components/ui";
-import { errorMessage } from "@/lib/format";
+import { Empty, PageTitle, RowsSkeleton } from "@/components/bits";
+import { LoanRow, LoanSection, type LoanView } from "@/components/loan-row";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
+import { useToast } from "@/components/ui/toast";
+import { errorMessage, formatRange } from "@/lib/format";
 
 type OwnerAction = "approved" | "declined" | "returned";
+
+const DONE: Record<OwnerAction, (l: LoanView) => string> = {
+  approved: (l) => `Approved. ${l.borrowerName} has been told.`,
+  declined: (l) => `Declined. ${l.borrowerName} has been told.`,
+  returned: (l) => `The ${l.toolName} is back and available again.`,
+};
 
 export default function IncomingRequestsPage() {
   const loans = useQuery(api.loans.incoming);
   const setStatus = useMutation(api.loans.setStatus);
-  const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
+  const toast = useToast();
   const [busy, setBusy] = useState<Id<"loans"> | null>(null);
 
-  async function act(loanId: Id<"loans">, status: OwnerAction) {
-    setError(null);
-    setBusy(loanId);
+  async function act(loan: LoanView, status: OwnerAction) {
+    if (status === "declined") {
+      const ok = await confirm({
+        title: `Decline ${loan.borrowerName}'s request?`,
+        description: `${loan.toolName}, ${formatRange(loan.startDate, loan.endDate)}. They will get a message.`,
+        confirmLabel: "Decline",
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
+    setBusy(loan._id);
     try {
-      await setStatus({ loanId, status });
+      await setStatus({ loanId: loan._id, status });
+      toast(DONE[status](loan));
     } catch (err) {
-      setError(errorMessage(err));
+      toast(errorMessage(err), "error");
     } finally {
       setBusy(null);
     }
   }
 
+  const waiting = (loans ?? []).filter((l) => l.status === "requested");
+  const out = (loans ?? [])
+    .filter((l) => l.status === "approved")
+    .sort((a, b) => Number(b.overdue) - Number(a.overdue));
+  const history = (loans ?? []).filter((l) => l.status === "declined" || l.status === "returned");
+
   return (
     <>
-      <PageHeader title="Incoming requests" />
-      <ErrorText message={error} />
+      <PageTitle title="Incoming requests" sub="Neighbors asking to borrow your things." />
       {loans === undefined ? (
-        <Loading />
+        <RowsSkeleton />
       ) : loans.length === 0 ? (
-        <Empty>Nobody has asked to borrow your tools yet.</Empty>
+        <Empty
+          title="No requests yet"
+          text="When someone asks to borrow one of your tools, it shows up here."
+        />
       ) : (
-        <ul className="space-y-3">
-          {loans.map((loan) => {
-            const disabled = busy === loan._id;
-            return (
-              <LoanCard
-                key={loan._id}
-                loan={loan}
-                subtitle={`for ${loan.borrowerName}`}
-                actions={
-                  loan.status === "requested" ? (
+        <div className="space-y-12">
+          {waiting.length > 0 && (
+            <LoanSection title="Waiting for your answer">
+              {waiting.map((loan) => (
+                <LoanRow
+                  key={loan._id}
+                  loan={loan}
+                  who={`asked by ${loan.borrowerName}`}
+                  actions={
                     <>
-                      <button
-                        className="btn-primary"
-                        disabled={disabled}
-                        onClick={() => act(loan._id, "approved")}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        className="btn-secondary"
-                        disabled={disabled}
-                        onClick={() => act(loan._id, "declined")}
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy === loan._id}
+                        onClick={() => act(loan, "declined")}
                       >
                         Decline
-                      </button>
+                      </Button>
+                      <Button
+                        size="sm"
+                        loading={busy === loan._id}
+                        onClick={() => act(loan, "approved")}
+                      >
+                        Approve
+                      </Button>
                     </>
-                  ) : loan.status === "approved" ? (
-                    <button
-                      className="btn-secondary"
-                      disabled={disabled}
-                      onClick={() => act(loan._id, "returned")}
+                  }
+                />
+              ))}
+            </LoanSection>
+          )}
+          {out.length > 0 && (
+            <LoanSection title="Out on loan">
+              {out.map((loan) => (
+                <LoanRow
+                  key={loan._id}
+                  loan={loan}
+                  who={`with ${loan.borrowerName}`}
+                  actions={
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={busy === loan._id}
+                      onClick={() => act(loan, "returned")}
                     >
                       Mark returned
-                    </button>
-                  ) : null
-                }
-              />
-            );
-          })}
-        </ul>
+                    </Button>
+                  }
+                />
+              ))}
+            </LoanSection>
+          )}
+          {history.length > 0 && (
+            <LoanSection title="History">
+              {history.map((loan) => (
+                <LoanRow key={loan._id} loan={loan} who={loan.borrowerName} />
+              ))}
+            </LoanSection>
+          )}
+        </div>
       )}
     </>
   );

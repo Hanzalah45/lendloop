@@ -1,102 +1,160 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import type { FunctionReturnType } from "convex/server";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { api } from "../../../../convex/_generated/api";
-import type { Id } from "../../../../convex/_generated/dataModel";
-import { ToolForm } from "@/components/tool-form";
-import { Empty, ErrorText, Loading, PageHeader } from "@/components/ui";
+import { Availability, Empty, PageTitle, RowsSkeleton } from "@/components/bits";
+import { ToolFormModal, type ToolSave } from "@/components/tool-form-modal";
+import { ToolImage } from "@/components/tool-image";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
+import { useToast } from "@/components/ui/toast";
 import { CATEGORY_LABELS, CONDITION_LABELS, errorMessage, formatDate } from "@/lib/format";
 
+type MyTool = FunctionReturnType<typeof api.tools.mine>[number];
+type Editing = { mode: "create" } | { mode: "edit"; tool: MyTool } | null;
+
 export default function MyListingsPage() {
+  return (
+    <Suspense>
+      <Listings />
+    </Suspense>
+  );
+}
+
+function Listings() {
+  const params = useSearchParams();
+  const router = useRouter();
   const tools = useQuery(api.tools.mine);
   const createTool = useMutation(api.tools.create);
   const updateTool = useMutation(api.tools.update);
   const removeTool = useMutation(api.tools.remove);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const [editing, setEditing] = useState<Editing>(() =>
+    params.get("new") ? { mode: "create" } : null,
+  );
 
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Id<"tools"> | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  function close() {
+    setEditing(null);
+    if (params.get("new")) router.replace("/listings");
+  }
 
-  async function remove(toolId: Id<"tools">, name: string) {
-    if (!window.confirm(`Remove "${name}" from LendLoop?`)) return;
-    setError(null);
+  async function save(input: ToolSave) {
+    if (editing?.mode === "edit") {
+      await updateTool({ toolId: editing.tool._id, ...input });
+      toast(`Saved changes to ${input.name.trim()}.`);
+    } else {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- nothing to remove on a new listing
+      const { removeImage, ...fields } = input;
+      await createTool(fields);
+    }
+  }
+
+  async function remove(tool: MyTool) {
+    const ok = await confirm({
+      title: `Remove ${tool.name}?`,
+      description: "It comes off the shelf, and any pending requests for it are declined.",
+      confirmLabel: "Remove",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
-      await removeTool({ toolId });
+      await removeTool({ toolId: tool._id });
+      toast(`${tool.name} was removed.`);
     } catch (err) {
-      setError(errorMessage(err));
+      toast(errorMessage(err), "error");
     }
   }
 
   return (
     <>
-      <PageHeader
+      <PageTitle
         title="My listings"
+        sub="Things you are happy to lend out."
         action={
-          !adding && (
-            <button className="btn-primary" onClick={() => setAdding(true)}>
-              List a tool
-            </button>
-          )
+          <Button variant="dark" onClick={() => setEditing({ mode: "create" })}>
+            List a tool
+          </Button>
         }
       />
 
-      {adding && (
-        <div className="card mb-4">
-          <ToolForm
-            submitLabel="List tool"
-            onSubmit={createTool}
-            onCancel={() => setAdding(false)}
-          />
-        </div>
-      )}
-      <ErrorText message={error} />
-
       {tools === undefined ? (
-        <Loading />
+        <RowsSkeleton />
       ) : tools.length === 0 ? (
-        <Empty>You have not listed anything yet.</Empty>
+        <Empty
+          title="Nothing listed yet"
+          text="A ladder, a pressure washer, a tent. Anything you can spare for a few days."
+          action={
+            <Button onClick={() => setEditing({ mode: "create" })}>List your first tool</Button>
+          }
+        />
       ) : (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-line border-y border-line">
           {tools.map((tool) => (
-            <li key={tool._id} className="card">
-              {editing === tool._id ? (
-                <ToolForm
-                  initial={{
-                    name: tool.name,
-                    category: tool.category,
-                    condition: tool.condition,
-                    description: tool.description,
-                  }}
-                  submitLabel="Save changes"
-                  onSubmit={(input) => updateTool({ toolId: tool._id, ...input })}
-                  onCancel={() => setEditing(null)}
+            <li key={tool._id} className="flex flex-wrap items-center gap-4 py-4 sm:flex-nowrap">
+              <Link href={`/tools/${tool._id}`} className="shrink-0">
+                <ToolImage
+                  url={tool.imageUrl}
+                  category={tool.category}
+                  name={tool.name}
+                  className="h-16 w-20 rounded-lg"
                 />
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-medium">{tool.name}</h2>
-                    <p className="text-xs text-stone-500">
-                      {CATEGORY_LABELS[tool.category]} / {CONDITION_LABELS[tool.condition]} /{" "}
-                      {tool.availability.state === "available"
-                        ? "Available"
-                        : `On loan until ${formatDate(tool.availability.until)}`}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button className="btn-secondary" onClick={() => setEditing(tool._id)}>
-                      Edit
-                    </button>
-                    <button className="btn-danger" onClick={() => remove(tool._id, tool.name)}>
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              )}
+              </Link>
+              <div className="min-w-0 flex-1">
+                <Link href={`/tools/${tool._id}`} className="font-medium hover:underline">
+                  {tool.name}
+                </Link>
+                <p className="text-sm text-muted">
+                  {CATEGORY_LABELS[tool.category]} / {CONDITION_LABELS[tool.condition]}
+                </p>
+              </div>
+              <div className="w-40 text-sm">
+                <Availability
+                  available={tool.availability.state === "available"}
+                  until={
+                    tool.availability.state === "on_loan"
+                      ? formatDate(tool.availability.until)
+                      : undefined
+                  }
+                />
+              </div>
+              <div className="flex gap-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setEditing({ mode: "edit", tool })}
+                >
+                  Edit
+                </Button>
+                <Button size="sm" variant="danger-text" onClick={() => remove(tool)}>
+                  Remove
+                </Button>
+              </div>
             </li>
           ))}
         </ul>
       )}
+
+      <ToolFormModal
+        open={editing !== null}
+        initial={
+          editing?.mode === "edit"
+            ? {
+                name: editing.tool.name,
+                category: editing.tool.category,
+                condition: editing.tool.condition,
+                description: editing.tool.description,
+                imageUrl: editing.tool.imageUrl,
+              }
+            : undefined
+        }
+        onClose={close}
+        onSubmit={save}
+      />
     </>
   );
 }

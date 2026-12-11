@@ -1,52 +1,85 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import Link from "next/link";
 import { api } from "../../../../convex/_generated/api";
-import type { Id } from "../../../../convex/_generated/dataModel";
-import { LoanCard } from "@/components/loan-card";
-import { Empty, ErrorText, Loading, PageHeader } from "@/components/ui";
+import { Empty, PageTitle, RowsSkeleton } from "@/components/bits";
+import { LoanRow, LoanSection, type LoanView } from "@/components/loan-row";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
+import { useToast } from "@/components/ui/toast";
 import { errorMessage } from "@/lib/format";
 
 export default function MyRequestsPage() {
   const loans = useQuery(api.loans.myRequests);
   const cancel = useMutation(api.loans.cancel);
-  const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
+  const toast = useToast();
 
-  async function onCancel(loanId: Id<"loans">) {
-    setError(null);
+  async function onCancel(loan: LoanView) {
+    const ok = await confirm({
+      title: "Cancel this request?",
+      description: `${loan.ownerName} will no longer see your request for the ${loan.toolName}.`,
+      confirmLabel: "Cancel request",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
-      await cancel({ loanId });
+      await cancel({ loanId: loan._id });
+      toast("Request cancelled.");
     } catch (err) {
-      setError(errorMessage(err));
+      toast(errorMessage(err), "error");
     }
   }
 
+  const active = (loans ?? [])
+    .filter((l) => l.status === "requested" || l.status === "approved")
+    .sort((a, b) => Number(b.overdue) - Number(a.overdue));
+  const past = (loans ?? []).filter((l) => l.status === "declined" || l.status === "returned");
+
   return (
     <>
-      <PageHeader title="My requests" />
-      <ErrorText message={error} />
+      <PageTitle title="My requests" sub="What you asked to borrow, and where it stands." />
       {loans === undefined ? (
-        <Loading />
+        <RowsSkeleton />
       ) : loans.length === 0 ? (
-        <Empty>You have not asked to borrow anything yet.</Empty>
+        <Empty
+          title="You have not borrowed anything yet"
+          text="Find something on the shelf and ask the owner for the days you need."
+          action={
+            <Link href="/tools">
+              <Button>Browse tools</Button>
+            </Link>
+          }
+        />
       ) : (
-        <ul className="space-y-3">
-          {loans.map((loan) => (
-            <LoanCard
-              key={loan._id}
-              loan={loan}
-              subtitle={`from ${loan.ownerName}`}
-              actions={
-                loan.status === "requested" && (
-                  <button className="btn-secondary" onClick={() => onCancel(loan._id)}>
-                    Cancel request
-                  </button>
-                )
-              }
-            />
-          ))}
-        </ul>
+        <div className="space-y-12">
+          {active.length > 0 && (
+            <LoanSection title="Current">
+              {active.map((loan) => (
+                <LoanRow
+                  key={loan._id}
+                  loan={loan}
+                  who={`from ${loan.ownerName}`}
+                  actions={
+                    loan.status === "requested" && (
+                      <Button size="sm" variant="ghost" onClick={() => onCancel(loan)}>
+                        Cancel request
+                      </Button>
+                    )
+                  }
+                />
+              ))}
+            </LoanSection>
+          )}
+          {past.length > 0 && (
+            <LoanSection title="Past">
+              {past.map((loan) => (
+                <LoanRow key={loan._id} loan={loan} who={`from ${loan.ownerName}`} />
+              ))}
+            </LoanSection>
+          )}
+        </div>
       )}
     </>
   );
