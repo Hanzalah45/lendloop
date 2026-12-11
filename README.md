@@ -169,6 +169,19 @@ Data minimization
 - Error reports carry the workflow name, node name and error message, never the run's data.
 - n8n keeps execution data only for failed runs (`saveDataSuccessExecution: none`).
 
+### Threats and where they are covered
+
+| Attack or failure                              | What stops it                                                                                         | Test                              |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Signed-out visitor reads owner or loan data    | `tools.listPublic` returns `_id`, `name`, `category` only; every other query calls `requireViewer`    | `tests/convex/tools.test.ts`, e2e |
+| User edits, removes or approves someone else's | Ownership and status rules in `convex/lib/permissions.ts`, checked inside every mutation              | `tests/unit/permissions.test.ts`  |
+| User makes themselves admin or Trusted lender  | Role comes only from `ADMIN_EMAILS` (Clerk-verified email); `setTrustedLender` calls `requireAdmin`   | `tests/convex/loans.test.ts`      |
+| Two borrowers ask for the same days at once    | Convex mutations are serializable transactions, so the overlap check and the insert cannot interleave | `tests/convex/loans.test.ts`      |
+| Forged, tampered or replayed webhook           | HMAC over timestamp and raw body, 5-minute window (past and future), constant-time compare            | `tests/unit/signing.test.ts`      |
+| Duplicate reminder or status after a retry     | Idempotency key per event, a retry returns `duplicate: true`                                          | `tests/convex/automation.test.ts` |
+| n8n down or failing                            | Convex retries 1m, 5m, 30m, then records a failure; n8n retries and reports to Convex; admins see it  | `tests/convex/automation.test.ts` |
+| Personal data in automation logs               | Payloads carry first names and the recipient's email only; n8n keeps data for failed runs only        | `tests/n8n/workflows.test.ts`     |
+
 ## Local setup
 
 Requirements: Node 20.9+, a free [Clerk](https://clerk.com) account, a free
@@ -300,6 +313,8 @@ CI (`.github/workflows/ci.yml`) runs all of this plus a production build on ever
 - a lender sees the field error under Name, lists a tool and gets the success modal
 - a borrower sees date errors under each date field, sends a request and gets the success modal
 - the lender approves, the borrower sees it, a non-admin is refused on `/admin`, and the test tool is cleaned up
+
+CI runs them too when the repository has `E2E_BASE_URL`, `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` set as GitHub secrets.
 
 They need a Clerk development instance and a Convex deployment (the same env vars as the app, plus `CLERK_SECRET_KEY`). Two test users with `+clerk_test` emails are created on the first run.
 

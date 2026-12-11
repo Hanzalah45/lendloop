@@ -47,6 +47,13 @@ describe("verifySignature", () => {
     });
   });
 
+  it("rejects timestamps from the future, not only old ones", async () => {
+    expect(await verify({ nowSeconds: now - 301 })).toEqual({
+      ok: false,
+      reason: "stale_timestamp",
+    });
+  });
+
   it("rejects a tampered body", async () => {
     expect(await verify({ body: body.replace("sent", "failed") })).toEqual({
       ok: false,
