@@ -152,6 +152,8 @@ const overdueReminders = workflow(
     node(W2, "Every day at 09:00", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 300], {
       rule: { interval: [{ field: "cronExpression", expression: "0 9 * * *" }] },
     }),
+    // Lets you run the reminders on demand (n8n UI or `n8n execute`) without waiting for 09:00.
+    node(W2, "Run manually", "n8n-nodes-base.manualTrigger", 1, [0, 480], {}),
     codeNode(W2, "Build overdue query", "overdue-request-body", [200, 300]),
     codeNode(W2, "Sign query", "sign-request", [400, 300]),
     signedPost(W2, "Fetch overdue loans", "/automation/overdue-loans", [600, 300]),
@@ -160,16 +162,19 @@ const overdueReminders = workflow(
     codeNode(W2, "Sign write-back", "sign-request", [1200, 300]),
     signedPost(W2, "Record reminder in Convex", "/automation/reminders", [1400, 300]),
   ],
-  chain(
-    "Every day at 09:00",
-    "Build overdue query",
-    "Sign query",
-    "Fetch overdue loans",
-    "Verify response and split",
-    "Send reminder",
-    "Sign write-back",
-    "Record reminder in Convex",
-  ),
+  {
+    ...chain(
+      "Every day at 09:00",
+      "Build overdue query",
+      "Sign query",
+      "Fetch overdue loans",
+      "Verify response and split",
+      "Send reminder",
+      "Sign write-back",
+      "Record reminder in Convex",
+    ),
+    "Run manually": { main: [[link("Build overdue query")]] },
+  },
 );
 
 // 3. Error handler ---------------------------------------------------------------------

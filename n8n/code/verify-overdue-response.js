@@ -9,7 +9,9 @@ if (!secret) throw new Error("LENDLOOP_OUTBOUND_SIGNING_SECRET is not set");
 
 const res = $input.first().json;
 const headers = res.headers || {};
-const raw = typeof res.body === "string" ? res.body : JSON.stringify(res.body);
+// HTTP Request node with "Full response" + text format puts the raw body in `data`.
+const rawBody = res.data !== undefined ? res.data : res.body;
+const raw = typeof rawBody === "string" ? rawBody : JSON.stringify(rawBody);
 const signature = headers["x-lendloop-signature"] || "";
 const ts = Number(headers["x-lendloop-timestamp"]);
 

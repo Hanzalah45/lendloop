@@ -22,6 +22,17 @@
       }
     },
     {
+      "id": "f0a9ad53-7ead-0d2d-a7b5-39a795e1265d",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        480
+      ],
+      "parameters": {}
+    },
+    {
       "id": "b1b3574d-96b0-a387-3cd6-c6e5b7114129",
       "name": "Build overdue query",
       "type": "n8n-nodes-base.code",
@@ -104,7 +115,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "// n8n Code node: \"Verify response and split\"\n// Convex signs its responses with the outbound secret. If the signature does not match,\n// stop the run (the error workflow picks it up) instead of emailing on untrusted data.\nconst crypto = require(\"crypto\");\n\nconst TOLERANCE_SECONDS = 300;\nconst secret = $env.LENDLOOP_OUTBOUND_SIGNING_SECRET;\nif (!secret) throw new Error(\"LENDLOOP_OUTBOUND_SIGNING_SECRET is not set\");\n\nconst res = $input.first().json;\nconst headers = res.headers || {};\nconst raw = typeof res.body === \"string\" ? res.body : JSON.stringify(res.body);\nconst signature = headers[\"x-lendloop-signature\"] || \"\";\nconst ts = Number(headers[\"x-lendloop-timestamp\"]);\n\nif (!signature || !Number.isInteger(ts)) throw new Error(\"Overdue response is not signed\");\nif (Math.abs(Math.floor(Date.now() / 1000) - ts) > TOLERANCE_SECONDS) {\n  throw new Error(\"Overdue response timestamp is stale\");\n}\nconst expected =\n  \"sha256=\" +\n  crypto\n    .createHmac(\"sha256\", secret)\n    .update(ts + \".\" + raw)\n    .digest(\"hex\");\nconst a = Buffer.from(expected);\nconst b = Buffer.from(signature);\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error(\"Overdue response signature mismatch\");\n}\n\nconst data = JSON.parse(raw);\nreturn data.loans.map((loan) => ({\n  json: {\n    reminderDate: data.asOf,\n    loanId: loan.loanId,\n    borrowerFirstName: loan.borrowerFirstName,\n    borrowerEmail: loan.borrowerEmail,\n    toolName: loan.toolName,\n    endDate: loan.endDate,\n    daysOverdue: loan.daysOverdue,\n  },\n}));\n"
+        "jsCode": "// n8n Code node: \"Verify response and split\"\n// Convex signs its responses with the outbound secret. If the signature does not match,\n// stop the run (the error workflow picks it up) instead of emailing on untrusted data.\nconst crypto = require(\"crypto\");\n\nconst TOLERANCE_SECONDS = 300;\nconst secret = $env.LENDLOOP_OUTBOUND_SIGNING_SECRET;\nif (!secret) throw new Error(\"LENDLOOP_OUTBOUND_SIGNING_SECRET is not set\");\n\nconst res = $input.first().json;\nconst headers = res.headers || {};\n// HTTP Request node with \"Full response\" + text format puts the raw body in `data`.\nconst rawBody = res.data !== undefined ? res.data : res.body;\nconst raw = typeof rawBody === \"string\" ? rawBody : JSON.stringify(rawBody);\nconst signature = headers[\"x-lendloop-signature\"] || \"\";\nconst ts = Number(headers[\"x-lendloop-timestamp\"]);\n\nif (!signature || !Number.isInteger(ts)) throw new Error(\"Overdue response is not signed\");\nif (Math.abs(Math.floor(Date.now() / 1000) - ts) > TOLERANCE_SECONDS) {\n  throw new Error(\"Overdue response timestamp is stale\");\n}\nconst expected =\n  \"sha256=\" +\n  crypto\n    .createHmac(\"sha256\", secret)\n    .update(ts + \".\" + raw)\n    .digest(\"hex\");\nconst a = Buffer.from(expected);\nconst b = Buffer.from(signature);\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {\n  throw new Error(\"Overdue response signature mismatch\");\n}\n\nconst data = JSON.parse(raw);\nreturn data.loans.map((loan) => ({\n  json: {\n    reminderDate: data.asOf,\n    loanId: loan.loanId,\n    borrowerFirstName: loan.borrowerFirstName,\n    borrowerEmail: loan.borrowerEmail,\n    toolName: loan.toolName,\n    endDate: loan.endDate,\n    daysOverdue: loan.daysOverdue,\n  },\n}));\n"
       }
     },
     {
@@ -253,6 +264,17 @@
         [
           {
             "node": "Record reminder in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Build overdue query",
             "type": "main",
             "index": 0
           }

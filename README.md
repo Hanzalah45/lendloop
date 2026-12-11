@@ -215,7 +215,7 @@ Fill in `.env.n8n`:
 docker compose up -d       # n8n on http://localhost:5678
 ```
 
-In n8n:
+The workflows target n8n 2.x (tested on 2.49.9). In n8n:
 
 1. **Import** the three files from `n8n/workflows/` (Workflows > Import from file).
 2. Open **LendLoop - Daily overdue reminders** and **LendLoop - Loan request notification**,
@@ -229,9 +229,9 @@ In n8n:
    npx convex env set N8N_LOAN_EVENTS_URL https://<tunnel-host>/webhook/lendloop-loan-events
    ```
 
-To try the reminders without waiting a day, approve a loan, then run "LendLoop - Daily overdue
-reminders" manually from n8n the day after its end date. You can also change the end date in
-the Convex dashboard. The reminder appears under the loan as "Reminder sent just now".
+To try the reminders without waiting a day, approve a loan, set its end date in the past in the
+Convex dashboard, then open "LendLoop - Daily overdue reminders" and run it from the
+**Run manually** trigger. The reminder appears under the loan as "Reminder sent just now".
 
 Delivery is a logged mock (allowed by the brief), so messages show up in n8n's execution
 log and `docker compose logs n8n`. To send real email, add a Send Email node after

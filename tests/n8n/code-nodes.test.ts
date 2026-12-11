@@ -145,8 +145,9 @@ describe("overdue reminder chain", () => {
     const body = JSON.stringify(data);
     const ts = nowSeconds();
     return {
+      // Shape of the HTTP Request node output with "Full response" and text format.
       json: {
-        body,
+        data: body,
         headers: {
           "x-lendloop-signature": await signPayload(secret, body, ts),
           "x-lendloop-timestamp": String(ts),
@@ -208,7 +209,7 @@ describe("overdue reminder chain", () => {
       runCodeNode("verify-overdue-response", [await convexResponse(overdue, "forged")], env),
     ).rejects.toThrow(/signature mismatch/);
     await expect(
-      runCodeNode("verify-overdue-response", [{ json: { body: "{}", headers: {} } }], env),
+      runCodeNode("verify-overdue-response", [{ json: { data: "{}", headers: {} } }], env),
     ).rejects.toThrow(/not signed/);
   });
 });
