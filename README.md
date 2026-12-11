@@ -14,7 +14,12 @@ Stack: Next.js 16 (App Router), TypeScript, Clerk, Convex, n8n, Tailwind CSS, Vi
 Sign in with Google or any email. It runs on a Clerk development instance, so the sign-in box
 shows "Development mode". Two neighbors (Lena and Bo) already have a few tools and loans, so the
 board is not empty. The live demo has no n8n instance attached, so loan events are skipped there
-and the Admin page shows no automation runs. Run the stack locally (below) to see the workflows.
+and the Admin page shows no automation runs. Run the stack locally (below) to see the workflows, or watch
+[a recorded run](docs/media/n8n-run.mp4) (2 minutes): a request triggers the signed
+notification, the overdue workflow sends a reminder and writes it back, and a forced signature
+mismatch fails the scheduled run, the error workflow reports it, and it shows on the Admin page.
+In that recording the schedule was set to every minute so the failure happens on a real
+scheduled run (n8n does not start error workflows for runs started by hand).
 
 - [Features](#features)
 - [Architecture](#architecture)
