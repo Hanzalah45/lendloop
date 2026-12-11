@@ -95,44 +95,47 @@ function Listings() {
       ) : (
         <ul className="divide-y divide-line border-y border-line">
           {tools.map((tool) => (
-            <li key={tool._id} className="flex flex-wrap items-center gap-4 py-4 sm:flex-nowrap">
+            <li key={tool._id} className="flex items-start gap-4 py-4 sm:items-center">
               <Link href={`/tools/${tool._id}`} className="shrink-0">
                 <ToolImage
                   url={tool.imageUrl}
                   category={tool.category}
                   name={tool.name}
                   className="h-16 w-20 rounded-lg"
+                  compact
                 />
               </Link>
-              <div className="min-w-0 flex-1">
-                <Link href={`/tools/${tool._id}`} className="font-medium hover:underline">
-                  {tool.name}
-                </Link>
-                <p className="text-sm text-muted">
-                  {CATEGORY_LABELS[tool.category]} / {CONDITION_LABELS[tool.condition]}
-                </p>
-              </div>
-              <div className="w-40 text-sm">
-                <Availability
-                  available={tool.availability.state === "available"}
-                  until={
-                    tool.availability.state === "on_loan"
-                      ? formatDate(tool.availability.until)
-                      : undefined
-                  }
-                />
-              </div>
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setEditing({ mode: "edit", tool })}
-                >
-                  Edit
-                </Button>
-                <Button size="sm" variant="danger-text" onClick={() => remove(tool)}>
-                  Remove
-                </Button>
+              <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
+                <div className="min-w-0 flex-1">
+                  <Link href={`/tools/${tool._id}`} className="font-medium hover:underline">
+                    {tool.name}
+                  </Link>
+                  <p className="text-sm text-muted">
+                    {CATEGORY_LABELS[tool.category]} / {CONDITION_LABELS[tool.condition]}
+                  </p>
+                </div>
+                <div className="text-sm sm:w-40">
+                  <Availability
+                    available={tool.availability.state === "available"}
+                    until={
+                      tool.availability.state === "on_loan"
+                        ? formatDate(tool.availability.until)
+                        : undefined
+                    }
+                  />
+                </div>
+                <div className="-ml-3 flex gap-1 sm:-mr-3 sm:ml-0">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setEditing({ mode: "edit", tool })}
+                  >
+                    Edit
+                  </Button>
+                  <Button size="sm" variant="danger-text" onClick={() => remove(tool)}>
+                    Remove
+                  </Button>
+                </div>
               </div>
             </li>
           ))}

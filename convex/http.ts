@@ -104,7 +104,9 @@ http.route({
     if (typeof executionId !== "string" && typeof executionId !== "number") {
       return await signedJson({ error: "invalid_body" }, 400);
     }
-    const detail = [workflow, node, message].filter((p) => typeof p === "string").join(" | ");
+    // Reads as "Workflow / Node: message" in the admin view.
+    const where = [workflow, node].filter((p) => typeof p === "string").join(" / ");
+    const detail = [where, typeof message === "string" ? message : ""].filter(Boolean).join(": ");
 
     const result = await ctx.runMutation(internal.automation.recordEvent, {
       kind: "workflow_error",

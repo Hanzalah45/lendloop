@@ -10,7 +10,7 @@ import { TOOL_CATEGORIES, type ToolCategory } from "../../../../convex/lib/valid
 import { Availability, Empty, GridSkeleton } from "@/components/bits";
 import { ToolImage } from "@/components/tool-image";
 import { Button } from "@/components/ui/button";
-import { CATEGORY_LABELS, formatDate } from "@/lib/format";
+import { CATEGORY_LABELS, formatDate, plural } from "@/lib/format";
 
 export default function ToolsPage() {
   return (
@@ -110,7 +110,7 @@ function Browse() {
                       active ? "bg-soft font-medium" : "text-muted hover:text-ink"
                     }`}
                   >
-                    {c === "all" ? "All tools" : CATEGORY_LABELS[c]}
+                    {c === "all" ? "All categories" : CATEGORY_LABELS[c]}
                     <span className="text-sm text-muted tabular-nums">{count}</span>
                   </button>
                 </li>
@@ -135,7 +135,7 @@ function Browse() {
           <h1 className="text-[28px] font-semibold">
             {category === "all" ? "All tools" : CATEGORY_LABELS[category]}
           </h1>
-          {tools && <p className="text-sm text-muted">{visible.length} shown</p>}
+          {tools && <p className="text-sm text-muted">{plural(visible.length, "tool")}</p>}
         </div>
 
         {tools === undefined ? (
@@ -174,9 +174,8 @@ function Browse() {
                     />
                   </div>
                   <h2 className="mt-3 truncate font-medium group-hover:underline">{tool.name}</h2>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted">
                     <span>{tool.isMine ? "Your listing" : tool.ownerName}</span>
-                    <span aria-hidden>/</span>
                     <Availability
                       available={tool.availability.state === "available"}
                       until={

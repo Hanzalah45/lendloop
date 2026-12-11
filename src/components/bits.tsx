@@ -33,8 +33,21 @@ const STATUS: Record<LoanStatus | "overdue", { label: string; dot: string }> = {
   overdue: { label: "Overdue", dot: "bg-red-600" },
 };
 
-export function StatusText({ status, overdue }: { status: LoanStatus; overdue?: boolean }) {
-  const s = STATUS[overdue ? "overdue" : status];
+export function StatusText({
+  status,
+  overdue,
+  onLoan,
+}: {
+  status: LoanStatus;
+  overdue?: boolean;
+  /** Approved and the start date has arrived, so the tool is with the borrower. */
+  onLoan?: boolean;
+}) {
+  const s = overdue
+    ? STATUS.overdue
+    : status === "approved" && onLoan
+      ? { label: "On loan", dot: "bg-brand" }
+      : STATUS[status];
   return (
     <span
       className={`inline-flex items-center gap-1.5 text-sm ${overdue ? "font-medium text-red-700" : "text-ink"}`}

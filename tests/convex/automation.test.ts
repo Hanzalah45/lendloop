@@ -199,7 +199,7 @@ describe("workflow error reports", () => {
     expect(failures).toMatchObject([
       {
         kind: "workflow_error",
-        detail: "LendLoop - Daily overdue reminders | Send reminder | boom",
+        detail: "LendLoop - Daily overdue reminders / Send reminder: boom",
       },
     ]);
     await expect(ben.as.query(api.automation.recentFailures, {})).rejects.toThrow(/Admins only/);

@@ -2,7 +2,7 @@
 
 import { Show, SignInButton } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -25,21 +25,47 @@ const STEPS = [
   ["Bring it back", "If something runs late, a friendly reminder goes out so nobody has to chase."],
 ];
 
-function AuthButton({ dark = false }: { dark?: boolean }) {
+function AuthButton() {
   return (
     <>
       <Show when="signed-out">
         <SignInButton mode="modal">
-          <Button variant={dark ? "dark" : "secondary"} size="sm">
+          <Button variant="secondary" size="sm">
             Sign in to lend or borrow
           </Button>
         </SignInButton>
       </Show>
       <Show when="signed-in">
         <Link href="/tools">
-          <Button variant={dark ? "dark" : "secondary"} size="sm">
+          <Button variant="secondary" size="sm">
             Open LendLoop
           </Button>
+        </Link>
+      </Show>
+    </>
+  );
+}
+
+const SEE_ALL =
+  "inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink hover:underline underline-offset-4";
+
+/** "See all tools" goes to the board, or asks a signed-out visitor to sign in first. */
+function SeeAllLink() {
+  const label = (
+    <>
+      See all tools <ArrowRight className="h-4 w-4" aria-hidden />
+    </>
+  );
+  return (
+    <>
+      <Show when="signed-out">
+        <SignInButton mode="modal">
+          <button className={SEE_ALL}>{label}</button>
+        </SignInButton>
+      </Show>
+      <Show when="signed-in">
+        <Link href="/tools" className={SEE_ALL}>
+          {label}
         </Link>
       </Show>
     </>
@@ -68,9 +94,9 @@ export default function HomePage() {
         <section className="mx-auto max-w-6xl px-5">
           <div className="rounded-3xl bg-brand px-6 py-16 text-white sm:px-14 sm:py-24">
             <h1 className="max-w-3xl text-5xl leading-[1.02] font-semibold tracking-[-0.035em] sm:text-[68px]">
-              Borrow what you need. Lend what you don&apos;t.
+              Borrow what you need. Lend what sits idle.
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-white/80">
+            <p className="mt-5 max-w-xl text-lg text-pretty text-white/80">
               The tools on your street, shared between neighbors instead of bought twice.
             </p>
             <form
@@ -81,8 +107,8 @@ export default function HomePage() {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="What do you need to borrow?"
-                aria-label="What do you need to borrow?"
+                placeholder="What do you need?"
+                aria-label="Search tools"
                 className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink placeholder:text-muted focus:outline-none"
               />
               <Button type="submit" variant="dark" className="rounded-full">
@@ -105,11 +131,11 @@ export default function HomePage() {
         </section>
 
         <section className="mx-auto max-w-6xl px-5 py-16" aria-labelledby="shelf">
-          <div className="flex items-end justify-between gap-4">
+          <div className="flex items-baseline justify-between gap-4">
             <h2 id="shelf" className="text-2xl font-semibold">
               Recently listed
             </h2>
-            <AuthButton dark />
+            <SeeAllLink />
           </div>
 
           {tools === undefined ? (
@@ -124,7 +150,7 @@ export default function HomePage() {
             </p>
           ) : (
             <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-4">
-              {tools.slice(0, 8).map((tool) => (
+              {tools.slice(0, 4).map((tool) => (
                 <li key={tool._id}>
                   <ToolImage
                     category={tool.category}

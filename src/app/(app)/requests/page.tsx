@@ -34,7 +34,9 @@ export default function MyRequestsPage() {
 
   const active = (loans ?? [])
     .filter((l) => l.status === "requested" || l.status === "approved")
-    .sort((a, b) => Number(b.overdue) - Number(a.overdue));
+    .sort(
+      (a, b) => Number(b.overdue) - Number(a.overdue) || a.startDate.localeCompare(b.startDate),
+    );
   const past = (loans ?? []).filter((l) => l.status === "declined" || l.status === "returned");
 
   return (
@@ -63,7 +65,7 @@ export default function MyRequestsPage() {
                   who={`from ${loan.ownerName}`}
                   actions={
                     loan.status === "requested" && (
-                      <Button size="sm" variant="ghost" onClick={() => onCancel(loan)}>
+                      <Button size="sm" variant="secondary" onClick={() => onCancel(loan)}>
                         Cancel request
                       </Button>
                     )

@@ -50,7 +50,9 @@ export default function IncomingRequestsPage() {
   const waiting = (loans ?? []).filter((l) => l.status === "requested");
   const out = (loans ?? [])
     .filter((l) => l.status === "approved")
-    .sort((a, b) => Number(b.overdue) - Number(a.overdue));
+    .sort(
+      (a, b) => Number(b.overdue) - Number(a.overdue) || a.startDate.localeCompare(b.startDate),
+    );
   const history = (loans ?? []).filter((l) => l.status === "declined" || l.status === "returned");
 
   return (
@@ -96,7 +98,7 @@ export default function IncomingRequestsPage() {
             </LoanSection>
           )}
           {out.length > 0 && (
-            <LoanSection title="Out on loan">
+            <LoanSection title="Approved loans">
               {out.map((loan) => (
                 <LoanRow
                   key={loan._id}

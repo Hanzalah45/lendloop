@@ -56,9 +56,26 @@ export function ToolFormModal({
   onClose: () => void;
   onSubmit: (input: ToolSave) => Promise<unknown>;
 }) {
+  const [listed, setListed] = useState(false);
+  function close() {
+    setListed(false);
+    onClose();
+  }
   return (
-    <Modal open={open} onClose={onClose} title={initial ? "Edit listing" : "List a tool"}>
-      {open && <ToolForm initial={initial} onClose={onClose} onSubmit={onSubmit} />}
+    <Modal
+      open={open}
+      onClose={close}
+      // The success view carries its own heading, so the form title steps aside.
+      title={listed ? undefined : initial ? "Edit listing" : "List a tool"}
+    >
+      {open && (
+        <ToolForm
+          initial={initial}
+          onClose={close}
+          onSubmit={onSubmit}
+          onListedChange={setListed}
+        />
+      )}
     </Modal>
   );
 }
@@ -67,10 +84,12 @@ function ToolForm({
   initial,
   onClose,
   onSubmit,
+  onListedChange,
 }: {
   initial?: ToolInput & { imageUrl: string | null };
   onClose: () => void;
   onSubmit: (input: ToolSave) => Promise<unknown>;
+  onListedChange: (listed: boolean) => void;
 }) {
   const generateUploadUrl = useMutation(api.tools.generateUploadUrl);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -80,7 +99,11 @@ function ToolForm({
   const [removeImage, setRemoveImage] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [pending, setPending] = useState(false);
-  const [listed, setListed] = useState<string | null>(null);
+  const [listed, setListedName] = useState<string | null>(null);
+  function setListed(name: string | null) {
+    setListedName(name);
+    onListedChange(name !== null);
+  }
 
   // Object URLs for local previews are released when replaced and when the form closes.
   const objectUrl = useRef<string | null>(null);
@@ -249,7 +272,7 @@ function ToolForm({
             {...p}
             value={values.name}
             onChange={(e) => set("name", e.target.value)}
-            placeholder="Cordless drill"
+            placeholder="What are you lending?"
             className={controlClass(Boolean(errors.name))}
           />
         )}
@@ -302,7 +325,7 @@ function ToolForm({
             rows={3}
             value={values.description}
             onChange={(e) => set("description", e.target.value)}
-            placeholder="Two batteries included. Please bring it back charged."
+            placeholder="Batteries, cases, how to use it"
             className={controlClass(Boolean(errors.description), "h-auto resize-none py-2.5")}
           />
         )}

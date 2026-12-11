@@ -41,15 +41,25 @@ function Nav({ viewer }: { viewer: Viewer }) {
   const overdue = mine?.filter((l) => l.overdue).length ?? 0;
 
   const links = [
-    { href: "/tools", label: "All tools" },
-    { href: "/listings", label: "My listings" },
-    { href: "/requests", label: "My requests", count: <Count value={overdue} urgent /> },
-    { href: "/incoming", label: "Incoming requests", count: <Count value={waiting} /> },
-    ...(viewer.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
+    { href: "/tools", label: "All tools", short: "Tools" },
+    { href: "/listings", label: "My listings", short: "Listings" },
+    {
+      href: "/requests",
+      label: "My requests",
+      short: "Requests",
+      count: <Count value={overdue} urgent />,
+    },
+    {
+      href: "/incoming",
+      label: "Incoming requests",
+      short: "Incoming",
+      count: <Count value={waiting} />,
+    },
+    ...(viewer.role === "admin" ? [{ href: "/admin", label: "Admin", short: "Admin" }] : []),
   ];
 
   return (
-    <nav className="flex gap-6 overflow-x-auto" aria-label="Main">
+    <nav className="-mx-5 flex gap-5 overflow-x-auto px-5 sm:gap-6" aria-label="Main">
       {links.map((link) => {
         const active = pathname.startsWith(link.href);
         return (
@@ -61,7 +71,8 @@ function Nav({ viewer }: { viewer: Viewer }) {
               active ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {link.label}
+            <span className="sm:hidden">{link.short}</span>
+            <span className="hidden sm:inline">{link.label}</span>
             {link.count}
           </Link>
         );
@@ -85,6 +96,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Plus className="h-4 w-4" aria-hidden />
               List a tool
+            </Link>
+            <Link
+              href="/listings?new=1"
+              aria-label="List a tool"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line transition hover:border-ink/40 sm:hidden"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
             </Link>
             <UserButton />
           </div>

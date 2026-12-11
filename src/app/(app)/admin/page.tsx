@@ -9,7 +9,14 @@ import { ToolImage } from "@/components/tool-image";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
-import { ACTIVITY_LABELS, CATEGORY_LABELS, errorMessage, formatRange, timeAgo } from "@/lib/format";
+import {
+  ACTIVITY_LABELS,
+  CATEGORY_LABELS,
+  errorMessage,
+  formatRange,
+  localToday,
+  timeAgo,
+} from "@/lib/format";
 
 export default function AdminPage() {
   const viewer = useViewer();
@@ -72,6 +79,7 @@ function Toggle({
 function AdminDashboard() {
   const tools = useQuery(api.tools.list, {});
   const loans = useQuery(api.loans.listAll);
+  const today = localToday();
   const users = useQuery(api.users.listForAdmin);
   const failures = useQuery(api.automation.recentFailures);
   const removeTool = useMutation(api.tools.remove);
@@ -100,7 +108,7 @@ function AdminDashboard() {
     try {
       await setTrusted({ userId, trusted });
       toast(
-        trusted ? `${name} is now a Trusted Lender.` : `${name} is no longer a Trusted Lender.`,
+        trusted ? `${name} is now a Trusted lender.` : `${name} is no longer a Trusted lender.`,
       );
     } catch (err) {
       toast(errorMessage(err), "error");
@@ -169,10 +177,10 @@ function AdminDashboard() {
                   </div>
                 </div>
                 <label className="flex items-center gap-3 text-sm text-muted">
-                  <span className="hidden sm:inline">Trusted Lender</span>
+                  <span className="hidden sm:inline">Trusted lender</span>
                   <Toggle
                     checked={u.trustedLender}
-                    label={`Trusted Lender: ${u.name}`}
+                    label={`Trusted lender: ${u.name}`}
                     onChange={(v) => trust(u._id, u.name, v)}
                   />
                 </label>
@@ -192,7 +200,7 @@ function AdminDashboard() {
                     category={t.category}
                     name={t.name}
                     className="h-12 w-14 rounded-md"
-                    iconSize="h-1/2 w-1/2"
+                    compact
                   />
                   <div className="min-w-0">
                     <p className="truncate font-medium">{t.name}</p>
@@ -201,7 +209,12 @@ function AdminDashboard() {
                     </p>
                   </div>
                 </div>
-                <Button size="sm" variant="danger-text" onClick={() => remove(t._id, t.name)}>
+                <Button
+                  size="sm"
+                  variant="danger-text"
+                  className="-mr-3"
+                  onClick={() => remove(t._id, t.name)}
+                >
                   Remove
                 </Button>
               </li>
@@ -212,7 +225,7 @@ function AdminDashboard() {
         <section>
           <h2 className="mb-3 text-lg font-semibold">All loans</h2>
           <div className="overflow-x-auto border-y border-line">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="w-full min-w-[640px] text-left text-sm [&_td:first-child]:pl-0 [&_th:first-child]:pl-0">
               <thead className="border-b border-line text-muted">
                 <tr>
                   <th className="px-3 py-3 font-medium">Tool</th>
@@ -232,7 +245,11 @@ function AdminDashboard() {
                       {formatRange(l.startDate, l.endDate)}
                     </td>
                     <td className="px-3 py-3">
-                      <StatusText status={l.status} overdue={l.overdue} />
+                      <StatusText
+                        status={l.status}
+                        overdue={l.overdue}
+                        onLoan={l.startDate <= today}
+                      />
                     </td>
                   </tr>
                 ))}

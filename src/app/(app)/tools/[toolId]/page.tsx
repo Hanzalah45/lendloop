@@ -72,7 +72,7 @@ export default function ToolPage() {
         All tools
       </Link>
 
-      <div className="grid gap-10 md:grid-cols-[1.15fr_1fr] md:gap-14">
+      <div className="grid gap-10 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-14">
         <ToolImage
           url={tool.imageUrl}
           category={tool.category}
@@ -100,7 +100,7 @@ export default function ToolPage() {
             <div>
               <p className="font-medium">{tool.isMine ? "You" : tool.ownerName}</p>
               <p className="text-sm text-muted">
-                {tool.ownerTrusted ? "Trusted Lender" : "Neighbor"} / Condition:{" "}
+                {tool.ownerTrusted ? "Trusted lender" : "Neighbor"} / Condition:{" "}
                 {CONDITION_LABELS[tool.condition]}
               </p>
             </div>

@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "LendLoop",
-  description: "Borrow what you need. Lend what you don't.",
+  description: "Borrow what you need. Lend what sits idle.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
