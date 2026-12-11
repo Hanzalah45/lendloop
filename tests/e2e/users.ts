@@ -11,6 +11,8 @@ export type TestUser = keyof typeof TEST_USERS;
 /** Signs in through Clerk's testing helpers, then opens `path`. */
 export async function signInAs(page: Page, who: TestUser, path: string) {
   await page.goto("/");
+  // Switching users in the same page needs the previous session closed first.
+  await clerk.signOut({ page });
   await clerk.signIn({ page, emailAddress: TEST_USERS[who].email });
   await page.goto(path);
 }

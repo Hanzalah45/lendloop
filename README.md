@@ -1,13 +1,20 @@
 # LendLoop
 
-**Borrow what you need. Lend what you don't.**
+**Borrow what you need. Lend what sits idle.**
 
 LendLoop is a neighborhood tool-lending board. Neighbors list tools they are happy to lend,
 ask to borrow each other's for a date range, and owners approve, decline and mark loans as
 returned. n8n handles the automation: it tells people when a request is made or answered, and
 sends a daily reminder for anything overdue.
 
-Stack: Next.js 16 (App Router), TypeScript, Clerk, Convex, n8n, Tailwind CSS, Vitest.
+Stack: Next.js 16 (App Router), TypeScript, Clerk, Convex, n8n, Tailwind CSS, Vitest, Playwright.
+
+**Live demo:** https://lendloop-hanzalah.vercel.app
+
+Sign in with Google or any email. It runs on a Clerk development instance, so the sign-in box
+shows "Development mode". Two neighbors (Lena and Bo) already have a few tools and loans, so the
+board is not empty. The live demo has no n8n instance attached, so loan events are skipped there
+and the Admin page shows no automation runs. Run the stack locally (below) to see the workflows.
 
 - [Features](#features)
 - [Architecture](#architecture)

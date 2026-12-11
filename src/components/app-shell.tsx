@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
+import { RowsSkeleton } from "./bits";
 import { Logo } from "./logo";
 
 type Viewer = NonNullable<FunctionReturnType<typeof api.users.me>>;
@@ -114,8 +115,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         {viewer ? (
           <ViewerContext.Provider value={viewer}>{children}</ViewerContext.Provider>
         ) : (
-          // `me` is null for a moment after first sign-in, until the profile sync finishes.
-          <p className="text-muted">Setting up your account...</p>
+          // `me` is empty until Convex has the Clerk token (and, on first sign-in, until the
+          // profile sync finishes). A quiet skeleton reads better than a message on every load.
+          <RowsSkeleton />
         )}
       </main>
     </div>

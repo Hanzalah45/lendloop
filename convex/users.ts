@@ -23,7 +23,9 @@ export const store = mutation({
     if (!identity) return null;
 
     const email = (identity.email ?? "").toLowerCase();
-    const name = identity.name ?? identity.givenName ?? email.split("@")[0] ?? "Neighbor";
+    // Empty claims count as missing, so a token without a name still gets a readable one.
+    const name =
+      identity.name?.trim() || identity.givenName?.trim() || email.split("@")[0] || "Neighbor";
     const role = email && adminEmails().has(email) ? "admin" : "user";
 
     const existing = await ctx.db

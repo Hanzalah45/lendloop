@@ -20,6 +20,8 @@ export default defineConfig({
     baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // E2E_VIDEO=1 records every test, useful for sharing a walkthrough.
+    video: process.env.E2E_VIDEO ? "on" : "retain-on-failure",
   },
   projects: [
     { name: "setup", testMatch: /global\.setup\.ts/ },
