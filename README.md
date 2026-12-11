@@ -285,6 +285,23 @@ npm run check          # typecheck, lint, prettier, n8n export in sync, tests
 
 CI (`.github/workflows/ci.yml`) runs all of this plus a production build on every push.
 
+### Browser tests
+
+`tests/e2e` drives the real app in Chrome with Playwright, signed in through Clerk's testing helpers:
+
+- the public page shows name and category only, and signed-out visitors cannot open signed-in pages
+- a lender sees the field error under Name, lists a tool and gets the success modal
+- a borrower sees date errors under each date field, sends a request and gets the success modal
+- the lender approves, the borrower sees it, a non-admin is refused on `/admin`, and the test tool is cleaned up
+
+They need a Clerk development instance and a Convex deployment (the same env vars as the app, plus `CLERK_SECRET_KEY`). Two test users with `+clerk_test` emails are created on the first run.
+
+```bash
+npx playwright install chromium
+npm run test:e2e                                   # starts next dev on :3000
+E2E_BASE_URL=https://your-preview.vercel.app npm run test:e2e
+```
+
 ## Project structure
 
 ```

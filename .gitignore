@@ -48,3 +48,8 @@ next-env.d.ts
 # notes some dev tools write into the project root; docs live in docs/
 /*.md
 !/README.md
+
+# playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
