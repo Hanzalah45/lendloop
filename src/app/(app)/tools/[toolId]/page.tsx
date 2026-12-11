@@ -100,7 +100,7 @@ export default function ToolPage() {
             <div>
               <p className="font-medium">{tool.isMine ? "You" : tool.ownerName}</p>
               <p className="text-sm text-muted">
-                {tool.ownerTrusted ? "Trusted lender" : "Neighbor"} / Condition:{" "}
+                {tool.ownerTrusted && "Trusted lender / "}Condition:{" "}
                 {CONDITION_LABELS[tool.condition]}
               </p>
             </div>

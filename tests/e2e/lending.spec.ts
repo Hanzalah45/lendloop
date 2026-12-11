@@ -27,6 +27,15 @@ test("lender sees field and photo errors, then lists a tool with a photo", async
   await dialog.getByRole("button", { name: "List tool" }).click();
 
   await expect(dialog.getByRole("heading", { name: `${toolName} is on the shelf` })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // Editing keeps the photo and saves the change.
+  const row = page.getByRole("listitem").filter({ hasText: toolName });
+  await row.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("dialog").getByLabel("Condition").selectOption({ label: "Fair" });
+  await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText(`Saved changes to ${toolName}.`)).toBeVisible();
+  await expect(row).toContainText("Fair");
 });
 
 test("borrower sees date errors under each field, then sends a request", async ({ page }) => {

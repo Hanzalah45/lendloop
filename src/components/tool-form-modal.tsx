@@ -93,7 +93,18 @@ function ToolForm({
 }) {
   const generateUploadUrl = useMutation(api.tools.generateUploadUrl);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [values, setValues] = useState<ToolInput>(initial ?? EMPTY);
+  // Only the editable fields go into the form state. `imageUrl` is for the preview and must not
+  // be sent back, or the mutation's validator rejects the extra field.
+  const [values, setValues] = useState<ToolInput>(() =>
+    initial
+      ? {
+          name: initial.name,
+          category: initial.category,
+          condition: initial.condition,
+          description: initial.description,
+        }
+      : EMPTY,
+  );
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(initial?.imageUrl ?? null);
   const [removeImage, setRemoveImage] = useState(false);
