@@ -1,0 +1,177 @@
+{
+  "name": "LendLoop - Loan request notification",
+  "nodes": [
+    {
+      "id": "3eca7eb7-ea7e-570f-1e41-0bf456c2caf5",
+      "name": "Loan event webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-loan-events",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "11c674dc-c9c4-2d8c-402d-2ea78d28acd6"
+    },
+    {
+      "id": "dd150906-3c7c-c57b-01d1-4fe482745ffb",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Verify signature\"\n// Checks the HMAC signature Convex put on the loan event, rejects stale or tampered\n// requests, and passes on only the fields the notification needs.\nconst crypto = require(\"crypto\");\n\nconst TOLERANCE_SECONDS = 300;\nconst secret = $env.LENDLOOP_OUTBOUND_SIGNING_SECRET;\nif (!secret) throw new Error(\"LENDLOOP_OUTBOUND_SIGNING_SECRET is not set\");\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\n\n// Convex sends compact JSON.stringify output of plain string fields, so\n// re-serialising the parsed body gives back the exact bytes that were signed.\nconst raw = JSON.stringify(item.json.body);\n\nconst signature = headers[\"x-lendloop-signature\"] || \"\";\nconst timestamp = headers[\"x-lendloop-timestamp\"] || \"\";\n\nfunction reject(reason) {\n  return [{ json: { valid: false, reason } }];\n}\n\nconst ts = Number(timestamp);\nif (!signature || !Number.isInteger(ts)) return reject(\"missing_headers\");\nif (Math.abs(Math.floor(Date.now() / 1000) - ts) > TOLERANCE_SECONDS)\n  return reject(\"stale_timestamp\");\n\nconst expected =\n  \"sha256=\" +\n  crypto\n    .createHmac(\"sha256\", secret)\n    .update(ts + \".\" + raw)\n    .digest(\"hex\");\nconst a = Buffer.from(expected);\nconst b = Buffer.from(signature);\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return reject(\"bad_signature\");\n\nconst body = JSON.parse(raw);\nreturn [\n  {\n    json: {\n      valid: true,\n      idempotencyKey: body.idempotencyKey,\n      event: body.event,\n      recipientFirstName: body.recipient.firstName,\n      recipientEmail: body.recipient.email,\n      recipientRole: body.recipient.role,\n      otherPartyFirstName: body.otherPartyFirstName,\n      toolName: body.toolName,\n      startDate: body.startDate,\n      endDate: body.endDate,\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "4a75d9c7-a22d-4ad9-fa91-58b48bf2a1a0",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "495e83eb-374c-6675-7dc7-e2919da6ca29",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1e819fca-2a73-d7fb-e48f-fa3b8a3ffcb9",
+      "name": "Deliver notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Deliver notification\"\n// Builds the message for the recipient and delivers it. Delivery is a logged mock so the\n// project runs without an email provider. To send real email, put a Send Email (or Slack,\n// Discord) node after this one and map `to`, `subject` and `text`.\nconst e = $input.first().json;\n\nconst range = e.startDate === e.endDate ? e.startDate : e.startDate + \" to \" + e.endDate;\nconst TEMPLATES = {\n  \"loan.requested\": {\n    subject: e.otherPartyFirstName + \" wants to borrow your \" + e.toolName,\n    text:\n      \"Hi \" +\n      e.recipientFirstName +\n      \", \" +\n      e.otherPartyFirstName +\n      \" asked to borrow your \" +\n      e.toolName +\n      \" for \" +\n      range +\n      \". Open LendLoop to approve or decline.\",\n  },\n  \"loan.approved\": {\n    subject: \"Your request for the \" + e.toolName + \" was approved\",\n    text:\n      \"Hi \" +\n      e.recipientFirstName +\n      \", \" +\n      e.otherPartyFirstName +\n      \" approved your request for the \" +\n      e.toolName +\n      \" (\" +\n      range +\n      \").\",\n  },\n  \"loan.declined\": {\n    subject: \"Your request for the \" + e.toolName + \" was declined\",\n    text:\n      \"Hi \" +\n      e.recipientFirstName +\n      \", your request for the \" +\n      e.toolName +\n      \" (\" +\n      range +\n      \") was declined. Other tools are waiting on LendLoop.\",\n  },\n  \"loan.returned\": {\n    subject: \"Thanks for returning the \" + e.toolName,\n    text:\n      \"Hi \" +\n      e.recipientFirstName +\n      \", \" +\n      e.otherPartyFirstName +\n      \" marked the \" +\n      e.toolName +\n      \" as returned. Thanks for borrowing responsibly.\",\n  },\n};\n\nconst message = TEMPLATES[e.event];\nif (!message) throw new Error(\"Unknown loan event: \" + e.event);\n\nconsole.log(\"[lendloop] notify\", e.idempotencyKey, \"->\", e.recipientEmail, \"|\", message.subject);\n\nreturn [\n  {\n    json: {\n      delivered: true,\n      channel: \"log\",\n      idempotencyKey: e.idempotencyKey,\n      to: e.recipientEmail,\n      subject: message.subject,\n      text: message.text,\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "e983be41-608a-f2d0-0839-3189707ea42b",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, idempotencyKey: $json.idempotencyKey } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "e303facb-96bf-2db1-a02a-f51a134a7813",
+      "name": "Respond unauthorized",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.reason } }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Loan event webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Deliver notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deliver notification": {
+      "main": [
+        [
+          {
+            "node": "Respond OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

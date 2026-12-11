@@ -1,0 +1,24 @@
+# Self-hosted n8n for the LendLoop automations.
+#   cp .env.n8n.example .env.n8n   (fill in the values)
+#   docker compose up -d
+# Then open http://localhost:5678 and import n8n/workflows/*.json.
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.49.9
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    env_file: .env.n8n
+    environment:
+      GENERIC_TIMEZONE: UTC
+      TZ: UTC
+      # Code nodes use Node's crypto module to sign and verify HMAC payloads.
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      # Lets workflows read the LENDLOOP_* variables from .env.n8n.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:

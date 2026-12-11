@@ -1,0 +1,133 @@
+{
+  "name": "LendLoop - Error handler",
+  "nodes": [
+    {
+      "id": "cdf95ab6-86ca-95d5-bc21-877f48af751b",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5d4b209c-2b5c-b745-94b8-7c3c6c64d3a1",
+      "name": "Build error report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Build error report\"\n// Turns the Error Trigger output into a short report for Convex. Only names and the\n// error message are sent, never the input data of the failed run.\nconst e = $input.first().json;\nconst execution = e.execution || {};\nreturn [\n  {\n    json: {\n      body: {\n        executionId: String(execution.id || \"unknown-\" + Date.now()),\n        workflow: (e.workflow && e.workflow.name) || \"unknown workflow\",\n        node: execution.lastNodeExecuted || \"unknown node\",\n        message: String((execution.error && execution.error.message) || \"no message\").slice(0, 300),\n      },\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "c28fd08c-e31e-875a-912c-2b8696a1b1cf",
+      "name": "Sign report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Sign request\"\n// Signs one outgoing JSON body per item with the inbound secret (n8n -> Convex).\n// Input item: { json: { body: <object to send> } }. Output adds the raw body and headers.\nconst crypto = require(\"crypto\");\n\nconst secret = $env.LENDLOOP_INBOUND_SIGNING_SECRET;\nif (!secret) throw new Error(\"LENDLOOP_INBOUND_SIGNING_SECRET is not set\");\n\nreturn $input.all().map((item) => {\n  const raw = JSON.stringify(item.json.body);\n  const timestamp = Math.floor(Date.now() / 1000);\n  const signature =\n    \"sha256=\" +\n    crypto\n      .createHmac(\"sha256\", secret)\n      .update(timestamp + \".\" + raw)\n      .digest(\"hex\");\n  return { json: { ...item.json, raw, signature, timestamp: String(timestamp) } };\n});\n"
+      }
+    },
+    {
+      "id": "0206b674-fb83-4782-f897-13a5535e0d9e",
+      "name": "Report to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_CONVEX_SITE_URL }}/automation/errors",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Build error report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build error report": {
+      "main": [
+        [
+          {
+            "node": "Sign report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign report": {
+      "main": [
+        [
+          {
+            "node": "Report to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
