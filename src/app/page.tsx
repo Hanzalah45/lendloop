@@ -111,7 +111,7 @@ export default function HomePage() {
                 aria-label="Search tools"
                 className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink placeholder:text-muted focus:outline-none"
               />
-              <Button type="submit" variant="dark" className="rounded-full">
+              <Button type="submit" variant="dark" className="rounded-full!">
                 Search
               </Button>
             </form>
