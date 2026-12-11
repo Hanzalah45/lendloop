@@ -6,7 +6,7 @@ test.describe.configure({ mode: "serial" });
 
 const toolName = `E2E drill ${Date.now()}`;
 
-test("lender sees field errors, then lists a tool and gets a success modal", async ({ page }) => {
+test("lender sees field and photo errors, then lists a tool with a photo", async ({ page }) => {
   await signInAs(page, "lender", "/listings");
   await page.getByRole("button", { name: "List a tool" }).first().click();
   const dialog = page.getByRole("dialog");
@@ -14,6 +14,12 @@ test("lender sees field errors, then lists a tool and gets a success modal", asy
   await dialog.getByRole("button", { name: "List tool" }).click();
   await expect(dialog.getByText("Give the tool a name.")).toBeVisible();
   await expect(dialog.getByLabel("Name")).toHaveAttribute("aria-invalid", "true");
+
+  const photo = dialog.locator('input[type="file"]');
+  await photo.setInputFiles("tests/e2e/fixtures/not-a-photo.txt");
+  await expect(dialog.getByText("Use a JPG, PNG or WebP photo.")).toBeVisible();
+  await photo.setInputFiles("tests/e2e/fixtures/tool-photo.png");
+  await expect(dialog.getByText("Use a JPG, PNG or WebP photo.")).toHaveCount(0);
 
   await dialog.getByLabel("Name").fill(toolName);
   await dialog.getByLabel("Category").selectOption({ label: "Power tools" });
@@ -28,6 +34,12 @@ test("borrower sees date errors under each field, then sends a request", async (
   await page.getByLabel("Search tools").fill(toolName);
   await page.getByRole("link", { name: toolName }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: toolName })).toBeVisible();
+  // The uploaded photo is served from Convex storage and actually loads.
+  const img = page.getByRole("img", { name: toolName }).first();
+  await expect(img).toBeVisible();
+  await expect
+    .poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "Request to borrow" }).click();
   await expect(page.getByText("Pick a start date.")).toBeVisible();

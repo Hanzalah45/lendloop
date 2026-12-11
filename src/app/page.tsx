@@ -120,6 +120,8 @@ export default function HomePage() {
                 <li key={c}>
                   <Link
                     href={`/tools?category=${c}`}
+                    // Signed-out visitors are sent to sign in, so prefetching only adds redirect noise.
+                    prefetch={false}
                     className="inline-block rounded-full border border-white/35 px-3.5 py-1.5 text-sm text-white transition hover:bg-white/10"
                   >
                     {CATEGORY_LABELS[c]}
