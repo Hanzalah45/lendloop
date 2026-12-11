@@ -105,7 +105,7 @@ function AdminDashboard() {
                 <p>
                   <span className="font-medium">{t.name}</span>{" "}
                   <span className="text-xs text-stone-500">
-                    {CATEGORY_LABELS[t.category]} · {t.ownerName}
+                    {CATEGORY_LABELS[t.category]} / {t.ownerName}
                   </span>
                 </p>
                 <button className="btn-danger" onClick={() => remove(t._id, t.name)}>

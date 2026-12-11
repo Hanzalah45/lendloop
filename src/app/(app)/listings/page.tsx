@@ -77,7 +77,7 @@ export default function MyListingsPage() {
                   <div>
                     <h2 className="font-medium">{tool.name}</h2>
                     <p className="text-xs text-stone-500">
-                      {CATEGORY_LABELS[tool.category]} · {CONDITION_LABELS[tool.condition]} ·{" "}
+                      {CATEGORY_LABELS[tool.category]} / {CONDITION_LABELS[tool.condition]} /{" "}
                       {tool.availability.state === "available"
                         ? "Available"
                         : `On loan until ${formatDate(tool.availability.until)}`}

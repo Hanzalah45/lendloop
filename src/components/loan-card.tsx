@@ -24,7 +24,7 @@ export function LoanCard({
             <StatusBadge status={loan.status} overdue={loan.overdue} />
           </div>
           <p className="text-xs text-stone-500">
-            {formatRange(loan.startDate, loan.endDate)} · {subtitle}
+            {formatRange(loan.startDate, loan.endDate)} / {subtitle}
           </p>
           <ActivityList items={loan.activity} />
         </div>

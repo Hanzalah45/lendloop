@@ -7,7 +7,7 @@ ask to borrow each other's for a date range, and owners approve, decline and mar
 returned. n8n handles the automation: it tells people when a request is made or answered, and
 sends a daily reminder for anything overdue.
 
-Stack: **Next.js 16 (App Router) · TypeScript · Clerk · Convex · n8n · Tailwind CSS · Vitest**
+Stack: Next.js 16 (App Router), TypeScript, Clerk, Convex, n8n, Tailwind CSS, Vitest.
 
 - [Features](#features)
 - [Architecture](#architecture)
@@ -21,10 +21,10 @@ Stack: **Next.js 16 (App Router) · TypeScript · Clerk · Convex · n8n · Tail
 
 ## Features
 
-**Public page** (`/`): tagline, a read-only list of tools showing only name and category, and
+Public page (`/`): tagline, a read-only list of tools showing only name and category, and
 a "Sign in to lend or borrow" button wired to Clerk.
 
-**Signed in**
+Signed-in users get these pages:
 
 | Page              | What you can do                                                                  |
 | ----------------- | -------------------------------------------------------------------------------- |
@@ -56,12 +56,9 @@ only. The admin role comes from the `ADMIN_EMAILS` deployment variable, never fr
 
 ### Loan lifecycle
 
-```
-requested ──approve──▶ approved ──mark returned──▶ returned
-    │
-    ├──decline──▶ declined
-    └──cancel (borrower)──▶ deleted
-```
+- `requested` to `approved` (owner approves), then `approved` to `returned` (owner marks it returned)
+- `requested` to `declined` (owner declines)
+- `requested` is deleted if the borrower cancels it
 
 Approving a request automatically declines any other pending request for overlapping dates,
 and those borrowers are notified. A request cannot overlap a loan that is already approved.
@@ -83,7 +80,7 @@ flowchart LR
   W2 --> Notify
 ```
 
-**Convex** owns all data and rules:
+Convex owns all data and rules:
 
 - `convex/schema.ts`: `users`, `tools`, `loans`, `automationEvents`.
 - `convex/tools.ts`, `convex/loans.ts`, `convex/users.ts`: public queries and mutations.
@@ -94,23 +91,23 @@ flowchart LR
 
 ### Automation flows
 
-**1. Request notification.** When a request is created or changes status, the mutation
-schedules `notifications.sendLoanEvent`. It runs after the transaction commits, so a slow or
-failing n8n never blocks or rolls back the user's action. It builds a minimal payload, signs it,
-and posts it to the n8n webhook. n8n verifies the signature, writes the message, delivers it and
-only then answers 200. Convex records the delivery against the loan.
+1. Request notification. When a request is created or changes status, the mutation
+   schedules `notifications.sendLoanEvent`. It runs after the transaction commits, so a slow or
+   failing n8n never blocks or rolls back the user's action. It builds a minimal payload, signs it,
+   and posts it to the n8n webhook. n8n verifies the signature, writes the message, delivers it and
+   only then answers 200. Convex records the delivery against the loan.
 
 If n8n is down or answers with an error, Convex retries after 1, 5 and 30 minutes. After the
 fourth failure it records a `failed` event, which shows on the admin page.
 
-**2. Overdue reminders.** n8n runs every day at 09:00 UTC. It asks Convex for overdue loans
-with a signed request, checks the signature on Convex's response, sends one reminder per loan,
-and writes the result back to `/automation/reminders`. One borrower failing does not stop the
-others; that loan is written back as `failed`.
+2. Overdue reminders. n8n runs every day at 09:00 UTC. It asks Convex for overdue loans
+   with a signed request, checks the signature on Convex's response, sends one reminder per loan,
+   and writes the result back to `/automation/reminders`. One borrower failing does not stop the
+   others. That loan is written back as `failed`.
 
-**3. Error workflow.** Both workflows point to "LendLoop - Error handler". Any failed run is
-reported to Convex once per execution id and appears on the admin page, so nothing fails
-silently.
+3. Error workflow. Both workflows point to "LendLoop - Error handler". Any failed run is
+   reported to Convex once per execution id and appears on the admin page, so nothing fails
+   silently.
 
 ### Idempotency
 
@@ -124,11 +121,11 @@ Every automation record has a unique key, enforced in `automation.recordEvent` a
 | Workflow error    | `n8n-error:<executionId>`       |
 
 Retries, re-runs on the same day, and n8n's own HTTP retries all map to the same row. A later
-`sent` upgrades an earlier `failed` (a retry that worked); nothing else overwrites a record.
+`sent` upgrades an earlier `failed` (a retry that worked). Nothing else overwrites a record.
 
 ## Security and data minimization
 
-**Signed in both directions.** Every request between Convex and n8n is signed with
+Signed in both directions. Every request between Convex and n8n is signed with
 HMAC-SHA256 over `<unix timestamp>.<raw body>`, sent as `X-LendLoop-Signature: sha256=<hex>`
 and `X-LendLoop-Timestamp`.
 
@@ -142,11 +139,11 @@ and `X-LendLoop-Timestamp`.
 - Bodies over 16 KB are refused, and every field from n8n is validated, including converting
   the loan id with `db.normalizeId` instead of trusting it.
 
-**Secrets** live only in Convex deployment variables and in n8n's environment (`.env.n8n`,
+Secrets live only in Convex deployment variables and in n8n's environment (`.env.n8n`,
 git-ignored). Workflow JSON reads them through `$env`. A test fails the build if an exported
 workflow contains anything that looks like a key or a hard-coded Convex URL.
 
-**Data minimization**
+Data minimization
 
 - The public page gets `name` and `category` only.
 - Signed-in users see other people's first name only, never email or full name.
@@ -172,7 +169,7 @@ cp .env.example .env.local
 
 1. Create an application in the Clerk dashboard (email or Google sign in is fine).
 2. Copy the publishable and secret keys into `.env.local`.
-3. Go to **Integrations** and activate **Convex**. Copy the Frontend API URL it shows
+3. Go to Integrations and activate Convex. Copy the Frontend API URL it shows
    (for example `https://fond-cat-12.clerk.accounts.dev`).
 
 ### 3. Convex
@@ -206,7 +203,7 @@ cp .env.n8n.example .env.n8n
 
 Fill in `.env.n8n`:
 
-- `LENDLOOP_CONVEX_SITE_URL`: your deployment URL ending in **`.convex.site`** (HTTP actions).
+- `LENDLOOP_CONVEX_SITE_URL`: your deployment URL ending in `.convex.site` (HTTP actions).
 - `LENDLOOP_OUTBOUND_SIGNING_SECRET` and `LENDLOOP_INBOUND_SIGNING_SECRET`: the same values
   you set in Convex (`npx convex env get OUTBOUND_SIGNING_SECRET`).
 - `N8N_ENCRYPTION_KEY`: `openssl rand -hex 32`.
@@ -217,10 +214,10 @@ docker compose up -d       # n8n on http://localhost:5678
 
 The workflows target n8n 2.x (tested on 2.49.9). In n8n:
 
-1. **Import** the three files from `n8n/workflows/` (Workflows > Import from file).
-2. Open **LendLoop - Daily overdue reminders** and **LendLoop - Loan request notification**,
-   go to **Settings > Error workflow** and pick **LendLoop - Error handler**.
-3. **Activate** the notification and reminder workflows.
+1. Import the three files from `n8n/workflows/` (Workflows > Import from file).
+2. Open LendLoop - Daily overdue reminders and LendLoop - Loan request notification,
+   go to Settings > Error workflow and pick LendLoop - Error handler.
+3. Activate the notification and reminder workflows.
 4. Copy the production URL of the "Loan event webhook" node and give it to Convex. Convex
    cannot reach `localhost` on your machine, so expose n8n with a tunnel first
    (`cloudflared tunnel --url http://localhost:5678` or `ngrok http 5678`):
@@ -231,7 +228,7 @@ The workflows target n8n 2.x (tested on 2.49.9). In n8n:
 
 To try the reminders without waiting a day, approve a loan, set its end date in the past in the
 Convex dashboard, then open "LendLoop - Daily overdue reminders" and run it from the
-**Run manually** trigger. The reminder appears under the loan as "Reminder sent just now".
+Run manually trigger. The reminder appears under the loan as "Reminder sent just now".
 
 Delivery is a logged mock (allowed by the brief), so messages show up in n8n's execution
 log and `docker compose logs n8n`. To send real email, add a Send Email node after
@@ -239,7 +236,7 @@ log and `docker compose logs n8n`. To send real email, add a Send Email node aft
 
 ## Environment variables
 
-**Next.js** (`.env.local`)
+Next.js (`.env.local`)
 
 | Name                                | Description                 |
 | ----------------------------------- | --------------------------- |
@@ -248,7 +245,7 @@ log and `docker compose logs n8n`. To send real email, add a Send Email node aft
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk dashboard             |
 | `CLERK_SECRET_KEY`                  | Clerk dashboard             |
 
-**Convex** (`npx convex env set`)
+Convex (`npx convex env set`)
 
 | Name                      | Description                                    |
 | ------------------------- | ---------------------------------------------- |
@@ -260,7 +257,7 @@ log and `docker compose logs n8n`. To send real email, add a Send Email node aft
 
 If `N8N_LOAN_EVENTS_URL` is not set, the app works and simply skips notifications.
 
-**n8n** (`.env.n8n`): `LENDLOOP_CONVEX_SITE_URL`, `LENDLOOP_OUTBOUND_SIGNING_SECRET`,
+n8n (`.env.n8n`): `LENDLOOP_CONVEX_SITE_URL`, `LENDLOOP_OUTBOUND_SIGNING_SECRET`,
 `LENDLOOP_INBOUND_SIGNING_SECRET`, `N8N_ENCRYPTION_KEY`.
 
 ## Tests and quality checks
@@ -285,7 +282,7 @@ CI (`.github/workflows/ci.yml`) runs all of this plus a production build on ever
 convex/                 backend: schema, functions, HTTP endpoints
   lib/                  pure rules shared by all functions (dates, permissions, signing)
 src/
-  app/                  Next.js routes; (app)/ is the signed-in area
+  app/                  Next.js routes, (app)/ is the signed-in area
   components/           UI pieces and the Convex + Clerk provider
   lib/format.ts         display helpers
   proxy.ts              Clerk route protection (Next.js 16 "proxy", formerly middleware)
@@ -299,26 +296,26 @@ docker-compose.yml      self-hosted n8n
 ```
 
 The Code node scripts live in `n8n/code` as plain files so they can be linted, reviewed and
-tested like the rest of the code. `npm run n8n:build` writes the JSON in `n8n/workflows`; CI
+tested like the rest of the code. `npm run n8n:build` writes the JSON in `n8n/workflows`, and CI
 fails if the two drift apart.
 
 ## Decisions and trade-offs
 
-- **Dates are calendar days (`YYYY-MM-DD`)**, not timestamps. Lending is day based, and it
+- Dates are calendar days (`YYYY-MM-DD`), not timestamps. Lending is day based, and it
   avoids a whole class of time zone bugs. The server accepts "yesterday in UTC" as the earliest
   start, so someone west of UTC is never told their today is in the past.
-- **Loans are capped at 30 days** to keep tools moving.
-- **Status is captured when the event is scheduled**, not read when it is sent. If an owner
+- Loans are capped at 30 days to keep tools moving.
+- Status is captured when the event is scheduled, not read when it is sent. If an owner
   approves a request before the "new request" message went out, both messages still describe
   what actually happened. (A test caught this.)
-- **Notifications are sent from Convex; reminders are pulled by n8n.** Events happen in the
+- Notifications are sent from Convex, reminders are pulled by n8n. Events happen in the
   app, so the app pushes them. The daily schedule is a workflow concern, so n8n owns it and
   Convex only answers signed questions.
-- **Plain HMAC instead of an n8n credential type** for the signature, because n8n has no
+- Plain HMAC instead of an n8n credential type for the signature, because n8n has no
   built-in HMAC credential. The secrets still never appear in code or exported JSON.
-- **Cancelling deletes the request** rather than adding a "cancelled" state. A withdrawn
+- Cancelling deletes the request rather than adding a "cancelled" state. A withdrawn
   request carries no useful history.
-- **Admins can remove a tool that is on loan**, for moderation. The loan stays so the borrower
-  still gets reminded to return it; it shows as "Removed listing".
+- Admins can remove a tool that is on loan, for moderation. The loan stays so the borrower
+  still gets reminded to return it. It shows as "Removed listing".
 
 What I would change for production is in [docs/PRODUCTION.md](docs/PRODUCTION.md).

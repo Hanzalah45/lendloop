@@ -50,7 +50,7 @@ export default function ToolsPage() {
                   <div>
                     <h2 className="font-medium">{tool.name}</h2>
                     <p className="text-xs text-stone-500">
-                      {CATEGORY_LABELS[tool.category]} · {CONDITION_LABELS[tool.condition]} · lent
+                      {CATEGORY_LABELS[tool.category]} / {CONDITION_LABELS[tool.condition]} / lent
                       by {tool.ownerName}
                       {tool.ownerTrusted && (
                         <span className="ml-1 rounded bg-brand-50 px-1 text-brand-700">
