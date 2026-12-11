@@ -1,0 +1,6 @@
+.next
+node_modules
+coverage
+convex/_generated
+n8n/workflows
+package-lock.json
