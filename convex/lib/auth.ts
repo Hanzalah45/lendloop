@@ -39,8 +39,17 @@ export function notFound(what: string): ConvexError<{ code: string; message: str
   return new ConvexError({ code: "NOT_FOUND", message: `${what} not found.` });
 }
 
-export function badRequest(message: string): ConvexError<{ code: string; message: string }> {
-  return new ConvexError({ code: "BAD_REQUEST", message });
+/**
+ * A user-fixable error. `field` names the form input it belongs to, so the UI can show
+ * the message under that input instead of at the top of the form.
+ */
+export function badRequest(
+  message: string,
+  field?: string,
+): ConvexError<{ code: string; message: string; field?: string }> {
+  return new ConvexError(
+    field ? { code: "BAD_REQUEST", message, field } : { code: "BAD_REQUEST", message },
+  );
 }
 
 /** First name only. Other users never see full names or emails. */

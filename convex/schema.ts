@@ -26,6 +26,8 @@ export default defineSchema({
     category: toolCategory,
     condition: toolCondition,
     description: v.string(),
+    // Optional photo in Convex file storage.
+    imageId: v.optional(v.id("_storage")),
   })
     .index("by_owner", ["ownerId"])
     .index("by_category", ["category"]),

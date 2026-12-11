@@ -1,6 +1,14 @@
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
-import { errorMessage, formatDate, formatRange, timeAgo } from "@/lib/format";
+import {
+  dayCount,
+  errorDetails,
+  errorMessage,
+  formatDate,
+  formatRange,
+  timeAgo,
+  validateDates,
+} from "@/lib/format";
 
 describe("timeAgo", () => {
   const now = Date.UTC(2026, 5, 10, 12);
@@ -39,5 +47,49 @@ describe("errorMessage", () => {
     expect(errorMessage(new Error("db connection string leaked"))).toBe(
       "Something went wrong. Please try again.",
     );
+  });
+});
+
+describe("errorDetails", () => {
+  it("passes through the field a server error belongs to", () => {
+    expect(
+      errorDetails(
+        new ConvexError({ code: "BAD_REQUEST", message: "Give the tool a name.", field: "name" }),
+      ),
+    ).toEqual({ message: "Give the tool a name.", field: "name" });
+    expect(errorDetails(new ConvexError({ code: "FORBIDDEN", message: "Admins only." }))).toEqual({
+      message: "Admins only.",
+    });
+  });
+});
+
+describe("dayCount", () => {
+  it("counts both ends", () => {
+    expect(dayCount("2026-06-01", "2026-06-01")).toBe(1);
+    expect(dayCount("2026-06-01", "2026-06-03")).toBe(3);
+  });
+});
+
+describe("validateDates", () => {
+  const today = "2026-06-10";
+
+  it("accepts a valid range", () => {
+    expect(validateDates("2026-06-10", "2026-06-12", today)).toEqual({});
+  });
+
+  it("puts each problem on the right field", () => {
+    expect(validateDates("", "", today)).toEqual({
+      startDate: "Pick a start date.",
+      endDate: "Pick a return date.",
+    });
+    expect(validateDates("2026-06-09", "2026-06-12", today)).toEqual({
+      startDate: "The start date cannot be in the past.",
+    });
+    expect(validateDates("2026-06-12", "2026-06-11", today)).toEqual({
+      endDate: "The return date must be on or after the start date.",
+    });
+    expect(validateDates("2026-06-10", "2026-07-10", today)).toEqual({
+      endDate: "Loans can be at most 30 days.",
+    });
   });
 });

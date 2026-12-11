@@ -20,11 +20,14 @@ import {
 import { canCancelRequest, canRequestTool, canTransitionLoan } from "./lib/permissions";
 import type { LoanStatus } from "./lib/validators";
 
-const RANGE_ERRORS: Record<DateRangeError, string> = {
-  invalid_format: "Dates must be valid calendar dates.",
-  end_before_start: "The end date must be on or after the start date.",
-  starts_in_past: "The start date cannot be in the past.",
-  too_long: "Loans can be at most 30 days.",
+const RANGE_ERRORS: Record<DateRangeError, { message: string; field: "startDate" | "endDate" }> = {
+  invalid_format: { message: "Pick a valid date.", field: "startDate" },
+  end_before_start: {
+    message: "The return date must be on or after the start date.",
+    field: "endDate",
+  },
+  starts_in_past: { message: "The start date cannot be in the past.", field: "startDate" },
+  too_long: { message: "Loans can be at most 30 days.", field: "endDate" },
 };
 
 async function approvedLoansFor(ctx: QueryCtx, toolId: Id<"tools">) {
@@ -58,12 +61,14 @@ export const request = mutation({
     // someone west of UTC is not told their today is in the past late in the evening.
     const earliest = toIsoDate(Date.now() - 24 * 60 * 60 * 1000);
     const rangeError = validateLoanRange(startDate, endDate, earliest);
-    if (rangeError) throw badRequest(RANGE_ERRORS[rangeError]);
+    if (rangeError)
+      throw badRequest(RANGE_ERRORS[rangeError].message, RANGE_ERRORS[rangeError].field);
 
     const clash = (await approvedLoansFor(ctx, toolId)).some((l) =>
       rangesOverlap(l, { startDate, endDate }),
     );
-    if (clash) throw badRequest("The tool is already lent out for some of those dates.");
+    if (clash)
+      throw badRequest("The tool is already lent out for some of those dates.", "startDate");
 
     const pending = await ctx.db
       .query("loans")
@@ -160,7 +165,10 @@ async function withDetails(ctx: QueryCtx, loans: Doc<"loans">[], today: string) 
         startDate: loan.startDate,
         endDate: loan.endDate,
         overdue: isOverdue(loan, today),
+        toolId: tool?._id ?? null,
         toolName: tool?.name ?? "Removed listing",
+        toolCategory: tool?.category ?? "other",
+        toolImageUrl: tool?.imageId ? await ctx.storage.getUrl(tool.imageId) : null,
         ownerName: displayName(owner),
         borrowerName: displayName(borrower),
         activity: events.map((e) => ({

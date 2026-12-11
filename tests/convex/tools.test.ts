@@ -58,11 +58,11 @@ describe("creating and editing tools", () => {
     const base = { category: "garden" as const, condition: "good" as const, description: "" };
 
     await expect(ben.as.mutation(api.tools.create, { ...base, name: "   " })).rejects.toThrow(
-      /name is required/i,
+      /give the tool a name/i,
     );
     await expect(
       ben.as.mutation(api.tools.create, { ...base, name: "x".repeat(81) }),
-    ).rejects.toThrow(/80 characters/);
+    ).rejects.toThrow(/under 80 characters/);
 
     const id = await ben.as.mutation(api.tools.create, { ...base, name: "  Rake  " });
     const mine = await ben.as.query(api.tools.mine, {});
@@ -84,6 +84,26 @@ describe("creating and editing tools", () => {
     await expect(admin.as.mutation(api.tools.update, edit)).rejects.toThrow(/own listings/);
     await ada.as.mutation(api.tools.update, edit);
     expect((await ada.as.query(api.tools.mine, {}))[0].name).toBe("Hammer drill");
+  });
+});
+
+describe("error details", () => {
+  it("tells the UI which field an error belongs to", async () => {
+    const t = setupBackend();
+    const { ben } = await seed(t);
+    const err = await ben.as
+      .mutation(api.tools.create, {
+        name: " ",
+        category: "garden",
+        condition: "good",
+        description: "",
+      })
+      .catch((e: unknown) => e);
+    expect((err as { data: unknown }).data).toEqual({
+      code: "BAD_REQUEST",
+      message: "Give the tool a name.",
+      field: "name",
+    });
   });
 });
 
@@ -124,5 +144,78 @@ describe("removing tools", () => {
     });
     await ada.as.mutation(api.tools.remove, { toolId: drillId });
     expect((await ben.as.query(api.loans.myRequests, {}))[0].status).toBe("declined");
+  });
+});
+
+describe("tool page", () => {
+  it("returns details, upcoming booked dates and the viewer's pending request", async () => {
+    const t = setupBackend();
+    const { ada, ben, cy, drillId } = await seed(t);
+    const approved = await ben.as.mutation(api.loans.request, {
+      toolId: drillId,
+      startDate: day(1),
+      endDate: day(2),
+    });
+    await ada.as.mutation(api.loans.setStatus, { loanId: approved, status: "approved" });
+    await cy.as.mutation(api.loans.request, {
+      toolId: drillId,
+      startDate: day(5),
+      endDate: day(6),
+    });
+
+    const forCy = await cy.as.query(api.tools.get, { toolId: drillId });
+    expect(forCy).toMatchObject({
+      name: "Cordless drill",
+      ownerName: "Ada",
+      isMine: false,
+      imageUrl: null,
+      booked: [{ startDate: day(1), endDate: day(2) }],
+      myPendingRequest: { startDate: day(5), endDate: day(6) },
+    });
+    expect((await ben.as.query(api.tools.get, { toolId: drillId }))?.myPendingRequest).toBeNull();
+    expect(await cy.as.query(api.tools.get, { toolId: "not-an-id" })).toBeNull();
+  });
+});
+
+describe("tool photos", () => {
+  async function store(t: ReturnType<typeof setupBackend>, type: string, bytes = 10) {
+    return await t.run(async (ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(bytes)], { type })),
+    );
+  }
+
+  it("accepts an image and returns a URL for it", async () => {
+    const t = setupBackend();
+    const { ben } = await seed(t);
+    const imageId = await store(t, "image/jpeg");
+    const id = await ben.as.mutation(api.tools.create, {
+      name: "Rake",
+      category: "garden",
+      condition: "good",
+      description: "",
+      imageId,
+    });
+    const rake = (await ben.as.query(api.tools.mine, {})).find((x) => x._id === id);
+    expect(rake?.imageUrl).toMatch(/^https?:\/\//);
+  });
+
+  it("rejects files that are not photos", async () => {
+    const t = setupBackend();
+    const { ben } = await seed(t);
+    const imageId = await store(t, "application/pdf");
+    await expect(
+      ben.as.mutation(api.tools.create, {
+        name: "Rake",
+        category: "garden",
+        condition: "good",
+        description: "",
+        imageId,
+      }),
+    ).rejects.toThrow(/JPG, PNG or WebP/);
+  });
+
+  it("only signed-in users can get an upload URL", async () => {
+    const t = setupBackend();
+    await expect(t.mutation(api.tools.generateUploadUrl, {})).rejects.toThrow(/sign in/i);
   });
 });

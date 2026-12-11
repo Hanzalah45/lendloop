@@ -35,9 +35,9 @@ describe("requesting a tool", () => {
 
   it.each([
     [day(-3), day(1), /past/],
-    [day(3), day(1), /on or after/],
+    [day(3), day(1), /on or after the start/],
     [day(1), day(40), /30 days/],
-    ["2026-02-30", day(1), /valid calendar/],
+    ["2026-02-30", day(1), /valid date/],
   ])("rejects range %s to %s", async (startDate, endDate, message) => {
     const t = setupBackend();
     const { ben, drillId } = await seed(t);
