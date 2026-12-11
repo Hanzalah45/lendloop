@@ -27,7 +27,8 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
-      include: ["convex/**/*.ts", "src/lib/**/*.ts", "n8n/code/**/*.js"],
+      // n8n/code is exercised by tests/n8n, but its top-level `return` cannot be instrumented.
+      include: ["convex/**/*.ts", "src/lib/**/*.ts"],
       exclude: ["convex/_generated/**"],
     },
   },
